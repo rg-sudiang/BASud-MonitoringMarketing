@@ -32,11 +32,34 @@ nav button,.tab button{color:var(--aksen)}.naik{color:var(--g)}th{font-weight:70
 [data-tema=ungu]{--a:#4b3a99;--a2:#8456c4;--aksen:#4b3a99;--o:#e0447c;--bg:#f4f2fb;--l:#e0daf2}
 [data-tema=marun]{--a:#8c2438;--a2:#c4523f;--aksen:#8c2438;--o:#c77700;--bg:#fbf2f2;--l:#efdada}
 [data-tema=gelap]{--a:#14495f;--a2:#17706c;--aksen:#62c6e8;--bg:#0f171d;--c:#18232c;--t:#eaf2f6;--m:#9bb0bd;--l:#2b3b47;--g:#56d08a;--r:#ff7b85;color-scheme:dark}
+/* gaya kaca */
+body{font-size:13px;min-height:100vh;background:radial-gradient(circle at 15% 10%,var(--b1),transparent 55%),radial-gradient(circle at 85% 80%,var(--b1),transparent 55%),var(--bg) fixed}
+header,nav,.tab,.k,.x,h2+div,select,input{border:1px solid var(--tepi)}
+header{background:var(--kaca);color:var(--t);border-radius:28px;padding:12px 18px;box-shadow:0 10px 24px #1d4f9130}
+.lencana{flex:none!important;background:linear-gradient(var(--a2),var(--a));color:#fff;border-radius:14px;padding:12px 18px;font-weight:800;letter-spacing:.06em}
+h1{font-size:clamp(17px,2.4vw,22px)}header small,#info{color:var(--m);font-size:11px}
+nav,.tab{background:none;border:0;padding:0;gap:8px}
+nav button,.tab button{background:var(--kaca);border:1px solid var(--tepi);border-radius:12px;font-size:13px}
+button,select,input{font-size:13px;border-radius:12px;padding:8px 14px}
+.kartu{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.k,.k.j{container-type:inline-size;background:var(--kaca);border:1px solid var(--tepi);border-bottom:6px solid var(--a);border-radius:22px;padding:14px 16px;font-size:11px;box-shadow:0 12px 22px #1d4f9122}
+.k b{font-size:clamp(15px,13cqi,28px);white-space:nowrap}
+.kartu .k:nth-child(3n+2){border-bottom-color:#16a34a}.kartu .k:nth-child(3n){border-bottom-color:#d97706}
+h2{font-size:13px;border-radius:20px 20px 0 0;padding:12px 16px}.x{background:var(--kaca);border-radius:0 0 20px 20px}
+table{font-size:12px}th,td{padding:8px 12px}th{font-size:11px;text-transform:uppercase;letter-spacing:.05em}.bar{width:80px}
+#palet{position:fixed;left:14px;bottom:14px;width:52px;height:52px;border-radius:50%;font-size:22px;padding:0;background:var(--c);border-bottom:4px solid var(--a);box-shadow:0 8px 18px #0003;z-index:5}
+#pilihan{position:fixed;left:14px;bottom:76px;display:grid;gap:6px;background:var(--c);border:1px solid var(--l);border-radius:16px;padding:10px;box-shadow:0 10px 24px #0004;z-index:5}
+#pilihan[hidden]{display:none}main{padding-bottom:90px}
+:root{--kaca:#ffffffa8;--tepi:#ffffffd0;--b1:#93c2fa}
+[data-tema=hijau]{--b1:#a4dcb8}[data-tema=ungu]{--b1:#c4b2f5}[data-tema=marun]{--b1:#f2b5ae}
+[data-tema=gelap]{--kaca:#ffffff12;--tepi:#ffffff22;--b1:#163a5c}
 </style></head><body><main>
-<header><img src="logo.png" alt="Logo" onerror="this.remove()"><div><small>Dashboard Monitoring Marketing</small><h1>Brain Academy Sudiang</h1><p id="info">Masukkan kode akses untuk membuka dashboard.</p></div><select id="tema" aria-label="Tema warna"><option value="biru">Biru</option><option value="hijau">Hijau</option><option value="ungu">Ungu</option><option value="marun">Marun</option><option value="gelap">Gelap</option></select><button id="segar" hidden>Refresh data</button></header>
+<header><div class="lencana">BASUD</div><div><small>Dashboard Monitoring Marketing</small><h1>Brain Academy Sudiang</h1><p id="info">Masukkan kode akses untuk membuka dashboard.</p></div><button id="segar" hidden>Refresh data</button></header>
 <div id="masuk"><input type="password" id="kode" aria-label="Kode akses" placeholder="Kode akses"> <button id="buka">Buka</button></div>
 <div id="app" hidden><nav id="nav"></nav><div id="isi"></div></div>
 </main>
+<div id="pilihan" hidden><button data-t="biru">Biru</button><button data-t="hijau">Hijau</button><button data-t="ungu">Ungu</button><button data-t="marun">Marun</button><button data-t="gelap">Gelap</button></div>
+<button id="palet" aria-label="Ganti tema warna" title="Ganti tema warna">🎨</button>
 <script src="config.js"></script>
 <script>
 const $ = i => document.getElementById(i);
@@ -142,10 +165,11 @@ async function buka() {
 }
 $('buka').onclick = buka;
 $('segar').onclick = buka;
-function pakaiTema(t) { document.documentElement.dataset.tema = t; $('tema').value = t; }
+function pakaiTema(t) { document.documentElement.dataset.tema = t; }
 let tersimpan = 'biru';
 try { tersimpan = localStorage.getItem('tema') || 'biru'; } catch (e) {}
 pakaiTema(tersimpan);
-$('tema').onchange = e => { pakaiTema(e.target.value); try { localStorage.setItem('tema', e.target.value); } catch (x) {} };
+$('palet').onclick = () => { $('pilihan').hidden = !$('pilihan').hidden; };
+$('pilihan').onclick = e => { const t = e.target.dataset.t; if (!t) return; pakaiTema(t); $('pilihan').hidden = true; try { localStorage.setItem('tema', t); } catch (x) {} };
 $('kode').onkeydown = e => { if (e.key === 'Enter') buka(); };
 </script></body></html>
