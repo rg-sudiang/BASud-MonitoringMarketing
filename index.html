@@ -64,7 +64,7 @@ table{font-size:12px}th,td{padding:8px 12px}th{font-size:11px;text-transform:upp
 <script>
 const $ = i => document.getElementById(i);
 const BLN = ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
-let D, menu = 'Agent', bulan = '', sekolah = '', cari = '', level = '', lihat = 'Per grade';
+let D, menu = 'Agent', minggu = 0, bulan = '', sekolah = '', cari = '', level = '', lihat = 'Per grade';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => v.toLocaleString('id-ID'), rp = v => 'Rp' + num(v);
 const jml = (a, f = () => 1) => a.reduce((s, x) => s + f(x), 0);
@@ -83,8 +83,26 @@ const namaBulan = m => { const b = BLN[+m.slice(5) - 1]; return b[0].toUpperCase
 function agent() {
   const list = uniq([...D.user, ...D.revenue].map(x => x.m).filter(Boolean)).sort().reverse();
   if (!list.includes(bulan)) bulan = list[0] || '';
-  const u = D.user.filter(x => x.m === bulan), r = D.revenue.filter(x => x.m === bulan);
-  const t = D.target.filter(x => x.b === BLN[+bulan.slice(5) - 1]);
+  const um = D.user.filter(x => x.m === bulan), rm = D.revenue.filter(x => x.m === bulan);
+  const tm = D.target.filter(x => x.b === BLN[+bulan.slice(5) - 1]);
+  const pas = x => !minggu || x.w === minggu;
+  const u = um.filter(pas), r = rm.filter(pas), t = tm.filter(pas);
+  // Senin pertama di bulan terpilih
+  const th = +bulan.slice(0, 4), bl = +bulan.slice(5) - 1, awal = 1 + (8 - new Date(th, bl, 1).getDay()) % 7;
+  const hari = d => new Date(th, bl, d).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'});
+  const pekanList = [1, 2, 3, 4, 5].filter(w => awal + (w - 1) * 7 <= new Date(th, bl + 1, 0).getDate());
+  const rentang = w => `Week ${w} (${hari(awal + (w - 1) * 7)} - ${hari(awal + w * 7 - 1)})`;
+  if (!pekanList.includes(minggu)) minggu = 0;
+  const semua = uniq([...um, ...rm, ...tm].map(x => x.a));
+  const rincian = (judul, data, target, nilai, kunci, format) => tabel(judul, ['Agent', ...pekanList.map(w => 'Week ' + w), 'Total'],
+    [...semua, 'Total'].map(n => {
+      const sel = w => {
+        const cocok = x => (n === 'Total' || x.a === n) && (!w || x.w === w);
+        const a = jml(data.filter(cocok), nilai), tg = jml(target.filter(cocok), x => x[kunci]);
+        return tg ? `${format(a)} / ${format(tg)}` : format(a);
+      };
+      return [n, ...pekanList.map(sel), sel(0)];
+    }));
   const names = uniq([...u, ...r, ...t].map(x => x.a));
   const baris = names.map(n => {
     const mine = x => x.a === n, a = u.filter(mine).length, v = jml(r.filter(mine), x => x.v);
@@ -94,10 +112,12 @@ function agent() {
   const TU = jml(t, x => x.u), TV = jml(t, x => x.v), V = jml(r, x => x.v);
   const punya = new Set(t.map(x => x.a)), UT = u.filter(x => punya.has(x.a)).length, VT = jml(r.filter(x => punya.has(x.a)), x => x.v);
   baris.push(['Total', u.length, TU || '–', pc(UT, TU), rp(V), TV ? rp(TV) : '–', pc(VT, TV)]);
-  return `<p><select id="bln" aria-label="Bulan">${opsi(list.map(m => [m, namaBulan(m)]), bulan)}</select></p><div class="kartu">` +
+  return `<p><select id="bln" aria-label="Bulan">${opsi(list.map(m => [m, namaBulan(m)]), bulan)}</select> <select id="mgg" aria-label="Pekan">${opsi([['0', 'Satu bulan penuh'], ...pekanList.map(w => [String(w), rentang(w)])], String(minggu))}</select></p><div class="kartu">` +
     kartu('User', u.length) + kartu('Target user', TU || '–') + kartu('Capaian user', persen(UT, TU), 'o', 'Agent yang punya target') +
     kartu('Revenue', rp(V)) + kartu('Target revenue', TV ? rp(TV) : '–') + kartu('Capaian revenue', persen(VT, TV), 'o', 'Agent yang punya target') + '</div>' +
-    tabel('Capaian per agent', ['Agent','User','Target','Capaian','Revenue','Target','Capaian'], baris);
+    tabel('Capaian per agent' + (minggu ? ', ' + rentang(minggu) : ''), ['Agent','User','Target','Capaian','Revenue','Target','Capaian'], baris) +
+    rincian('User per pekan (capaian / target)', um, tm, () => 1, 'u', num) +
+    rincian('Revenue per pekan (capaian / target)', rm, tm, x => x.v, 'v', rp);
 }
 
 function student() {
@@ -145,6 +165,7 @@ function gambar() {
   $('isi').innerHTML = {Agent: agent, Student: student, B2B: b2b}[menu]();
   $('isi').querySelectorAll?.('.tab button').forEach(b => b.onclick = () => { lihat = b.dataset.v; gambar(); });
   if ($('lvl')) $('lvl').onchange = e => { level = e.target.value; gambar(); };
+  if ($('mgg')) $('mgg').onchange = e => { minggu = +e.target.value; gambar(); };
   if ($('bln')) $('bln').onchange = e => { bulan = e.target.value; gambar(); };
   if ($('skl')) $('skl').onchange = e => { sekolah = e.target.value; gambar(); };
   if ($('cari')) $('cari').onchange = e => { cari = e.target.value; gambar(); };
