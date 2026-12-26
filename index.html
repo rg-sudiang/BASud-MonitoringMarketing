@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dashboard BA Sudiang</title>
+<style>
+:root{--bg:#f3f6f5;--c:#fff;--t:#132a2a;--m:#587070;--a:#0b6e6e;--l:#d5e0de;--w:#b4461f}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a1a;--c:#172626;--t:#e6f0ee;--m:#98b0ad;--a:#52c2b8;--l:#2b4040;--w:#f09a72;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--t);font:15px system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:16px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:24px 0 8px}
+p{color:var(--m)}nav{display:flex;gap:4px;border-bottom:2px solid var(--l);margin:14px 0}
+button,input,select{font:inherit;padding:8px 12px;border:1px solid var(--l);border-radius:6px;background:var(--c);color:var(--t)}
+nav button{border:0;background:none;border-radius:0}nav button[aria-selected=true]{box-shadow:0 2px var(--a);color:var(--a);font-weight:700}
+.x{overflow-x:auto;background:var(--c);border:1px solid var(--l);border-radius:8px}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--l);text-align:left}th{color:var(--m)}
+.bar{width:90px;height:6px;background:var(--l)}.bar i{display:block;height:6px;background:var(--a)}
+</style></head><body><main>
+<h1>Brain Academy Makassar - Sudiang</h1>
+<p id="info">Masukkan kode akses untuk membuka dashboard.</p>
+<div id="masuk"><input type="password" id="kode" aria-label="Kode akses" placeholder="Kode akses"> <button id="buka">Buka</button></div>
+<div id="app" hidden><nav id="nav"></nav><div id="isi"></div></div>
+</main>
+<script>
+// Ganti dengan URL Web App Apps Script (berakhiran /exec)
+const API_URL = 'TEMPEL_URL_WEB_APP_DI_SINI';
+const $ = i => document.getElementById(i);
+const BLN = ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+let D, menu = 'Agent', bulan = '', sekolah = '', cari = '';
+const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const num = v => v.toLocaleString('id-ID'), rp = v => 'Rp' + num(v);
+const jml = (a, f = () => 1) => a.reduce((s, x) => s + f(x), 0);
+const uniq = a => [...new Set(a)];
+const capai = (a, t) => t ? `${Math.round(a / t * 100)}%<div class="bar"><i style="width:${Math.min(100, a / t * 100)}%"></i></div>` : '–';
+// Sel yang berupa {h:...} adalah HTML buatan sendiri; lainnya di-escape
+const tabel = (judul, kepala, baris) => `<h2>${judul}</h2><div class="x"><table><tr>${kepala.map(k => `<th>${k}</th>`).join('')}</tr>${baris.map(r => `<tr>${r.map(c => `<td>${c && c.h !== undefined ? c.h : esc(c)}</td>`).join('')}</tr>`).join('') || '<tr><td>Belum ada data.</td></tr>'}</table></div>`;
+const pc = (a, t) => ({h: capai(a, t)});
+const opsi = (arr, pilih) => arr.map(([v, t]) => `<option value="${esc(v)}"${v === pilih ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const namaBulan = m => BLN[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+
+function agent() {
+  const list = uniq([...D.user, ...D.revenue].map(x => x.m).filter(Boolean)).sort().reverse();
+  if (!list.includes(bulan)) bulan = list[0] || '';
+  const u = D.user.filter(x => x.m === bulan), r = D.revenue.filter(x => x.m === bulan);
+  const t = D.target.filter(x => x.b === BLN[+bulan.slice(5) - 1]);
+  const names = uniq([...u, ...r, ...t].map(x => x.a));
+  const baris = names.map(n => {
+    const mine = x => x.a === n, a = u.filter(mine).length, v = jml(r.filter(mine), x => x.v);
+    const tu = jml(t.filter(mine), x => x.u), tv = jml(t.filter(mine), x => x.v);
+    return [n, a, tu || '–', pc(a, tu), rp(v), tv ? rp(tv) : '–', pc(v, tv)];
+  }).sort((a, b) => b[1] - a[1]);
+  const TU = jml(t, x => x.u), TV = jml(t, x => x.v), V = jml(r, x => x.v);
+  baris.push(['Total', u.length, TU || '–', pc(u.length, TU), rp(V), TV ? rp(TV) : '–', pc(V, TV)]);
+  return `<select id="bln" aria-label="Bulan">${opsi(list.map(m => [m, namaBulan(m)]), bulan)}</select>` +
+    tabel('Capaian per agent', ['Agent','User','Target','Capaian','Revenue','Target','Capaian'], baris);
+}
+
+function student() {
+  const jenjang = g => g.split(' ')[1] || g;
+  const grades = uniq([...Object.keys(D.targetGrade), ...D.siswa.map(x => x.g), ...D.lalu.map(x => x.g)]);
+  const banding = (label, cocok) => {
+    const now = D.siswa.filter(x => cocok(x.g)).length, old = D.lalu.filter(x => cocok(x.g));
+    const ytd = old.filter(x => x.ytd).length, selisih = now - ytd;
+    const t = jml(Object.entries(D.targetGrade).filter(e => cocok(e[0])), e => e[1]);
+    return [label, now, ytd, (selisih > 0 ? '+' : '') + selisih, old.length, t || '–', pc(now, t)];
+  };
+  const kepala = ['', 'AY 2627', '2526 (tanggal sama)', 'Selisih', '2526 total', 'Target', 'Capaian'];
+  const kelas = uniq([...Object.keys(D.targetKelas), ...D.siswa.map(x => x.k)]).map(k => {
+    const n = D.siswa.filter(x => x.k === k).length, t = D.targetKelas[k] || 0;
+    return [k || 'Belum ada kelas', n, t || '–', pc(n, t)];
+  });
+  return tabel('Per jenjang', kepala, [...uniq(grades.map(jenjang)).map(j => banding(j, g => jenjang(g) === j)), banding('Total', () => true)]) +
+    tabel('Per tingkat kelas', kepala, grades.map(g => banding(g || 'Tanpa tingkat', x => x === g))) +
+    tabel('Per kelas', ['Kelas','Siswa','Target','Capaian'], kelas);
+}
+
+function b2b() {
+  const s = D.b2b, m = D.siswaB2B;
+  const daftar = m.filter(x => (!sekolah || x.s === sekolah) && x.n.toLowerCase().includes(cari.toLowerCase()));
+  return `<p>${uniq(s.map(x => x.s)).length} sekolah, ${num(jml(s, x => x.n))} siswa terdaftar, nilai kerja sama ${rp(jml(s, x => x.v))}, ${s.filter(x => x.b.toUpperCase() !== 'LUNAS').length} belum lunas.</p>` +
+    tabel('Rekap kerja sama', ['Sekolah','Tingkat','Produk','Siswa','Nilai','Pembayaran','Status'], s.map(x => [x.s, x.t, x.p, x.n, rp(x.v), x.b, x.k])) +
+    `<p><select id="skl" aria-label="Sekolah">${opsi([['', 'Semua sekolah'], ...uniq(m.map(x => x.s)).map(v => [v, v])], sekolah)}</select> <input id="cari" placeholder="Cari nama, lalu Enter" value="${esc(cari)}"></p>` +
+    tabel(`Siswa B2B (${daftar.length})`, ['Nama','Sekolah','Paket','FEC'], daftar.map(x => [x.n, x.s, x.p, x.f]));
+}
+
+function gambar() {
+  $('nav').innerHTML = ['Agent','Student','B2B'].map(n => `<button aria-selected="${n === menu}">${n}</button>`).join('');
+  [...$('nav').children].forEach(b => b.onclick = () => { menu = b.textContent; gambar(); });
+  $('isi').innerHTML = {Agent: agent, Student: student, B2B: b2b}[menu]();
+  if ($('bln')) $('bln').onchange = e => { bulan = e.target.value; gambar(); };
+  if ($('skl')) $('skl').onchange = e => { sekolah = e.target.value; gambar(); };
+  if ($('cari')) $('cari').onchange = e => { cari = e.target.value; gambar(); };
+}
+
+async function buka() {
+  $('info').textContent = 'Memuat data…';
+  try {
+    // Body teks biasa agar tidak memicu preflight CORS
+    const res = await fetch(API_URL, {method: 'POST', body: $('kode').value});
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    D = data;
+    $('masuk').hidden = true; $('app').hidden = false;
+    $('info').textContent = 'Diperbarui ' + D.diperbarui;
+    gambar();
+  } catch (e) { $('info').textContent = 'Gagal membuka: ' + e.message; }
+}
+$('buka').onclick = buka;
+$('kode').onkeydown = e => { if (e.key === 'Enter') buka(); };
+</script></body></html>
