@@ -88,7 +88,8 @@ const pc = (a, t) => ({h: capai(a, t)});
 const opsi = (arr, pilih) => arr.map(([v, t]) => `<option value="${esc(v)}"${v === pilih ? ' selected' : ''}>${esc(t)}</option>`).join('');
 const namaBulan = m => { const b = BLN[+m.slice(5) - 1]; return b[0].toUpperCase() + b.slice(1) + ' ' + m.slice(0, 4); };
 
-const semuaBulan = () => uniq([...D.user, ...D.revenue].map(x => x.m).filter(Boolean)).sort().reverse();
+const MULAI = '2026-06';
+const semuaBulan = () => uniq([...D.user, ...D.revenue].map(x => x.m).filter(m => m >= MULAI)).sort().reverse();
 // Sheet target hanya berisi nama bulan: dipakai untuk bulan terbaru dengan nama itu
 const targetDi = m => semuaBulan().find(x => x.slice(5) === m.slice(5)) === m ? D.target.filter(x => x.b === BLN[+m.slice(5) - 1]) : [];
 function pekanDi(m) {
@@ -143,12 +144,12 @@ function agent() {
   if (!list.includes(bulan)) bulan = list[0] || '';
   if (!nama || !bulan) return '<p>Belum ada data.</p>';
   const data = mode === 'bulan'
-    ? list.slice(0, 6).reverse().map(m => ({label: namaBulan(m), x: hitung(m, 0, nama)}))
+    ? list.slice(0, 12).reverse().map(m => ({label: namaBulan(m), x: hitung(m, 0, nama)}))
     : pekanDi(bulan).map(p => ({label: `Week ${p.w}`, x: hitung(bulan, p.w, nama)}));
   return `<p><select id="agt" aria-label="Agent">${opsi(names.map(n => [n, n]), nama)}</select> ${mode === 'pekan' ? pilihBulan(list) : ''}</p>` +
     pil('mode', [['bulan', 'Per bulan'], ['pekan', 'Per week']], mode) +
     grafik('User: ' + esc(nama), data, 'u', 'tu', num) + grafik('Revenue: ' + esc(nama), data, 'v', 'tv', rp) +
-    tabel(mode === 'bulan' ? 'Rincian per bulan (6 bulan terakhir)' : 'Rincian per week, ' + namaBulan(bulan), ['Periode', ...KOLOM], data.map(d => barisCapaian(d.label, d.x)));
+    tabel(mode === 'bulan' ? 'Rincian per bulan (sejak Juni 2026)' : 'Rincian per week, ' + namaBulan(bulan), ['Periode', ...KOLOM], data.map(d => barisCapaian(d.label, d.x)));
 }
 
 function student() {
