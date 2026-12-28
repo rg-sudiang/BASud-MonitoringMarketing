@@ -61,8 +61,11 @@ table{font-size:12px}th,td{padding:8px 12px}th{font-size:11px;text-transform:upp
 .btg{height:140px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:5px;border-bottom:1px solid var(--l)}.btg i{width:26px;border-radius:6px 6px 0 0}
 .plot{width:100%}.grup small{color:var(--m)}.grup span{font-weight:700}
 .gulir .x{max-height:420px;overflow:auto}
+.logo{display:flex;gap:14px;align-items:center;background:#fff;border-radius:16px;padding:8px 14px}
+header .logo img{height:48px;width:auto;padding:0;border-radius:0}
+@media(max-width:520px){header .logo img{height:36px}}
 </style></head><body><main>
-<header><div class="lencana">BASUD</div><div><small>Dashboard Monitoring Marketing</small><h1>Brain Academy Sudiang</h1><p id="info">Masukkan kode akses untuk membuka dashboard.</p></div><button id="segar" hidden>Refresh data</button></header>
+<header><span class="logo"><img src="logo-ruangguru.png" alt="Ruangguru"><img src="logo-brainacademy.png" alt="Brain Academy by Ruangguru"></span><div><small>Dashboard Monitoring Marketing</small><h1>Brain Academy Sudiang</h1><p id="info">Masukkan kode akses untuk membuka dashboard.</p></div><button id="segar" hidden>Refresh data</button></header>
 <div id="masuk"><input type="password" id="kode" aria-label="Kode akses" placeholder="Kode akses"> <button id="buka">Buka</button></div>
 <div id="app" hidden><nav id="nav"></nav><div id="isi"></div></div>
 </main>
