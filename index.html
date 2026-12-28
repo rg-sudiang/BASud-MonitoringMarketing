@@ -72,6 +72,7 @@ table{font-size:12px}th,td{padding:8px 12px}th{font-size:11px;text-transform:upp
 <script>
 const $ = i => document.getElementById(i);
 const BLN = ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+let sampai = '';
 let D, menu = 'Achievement', mode = 'bulan', nama = '', minggu = 0, bulan = '', sekolah = '', cari = '', level = '', lihat = 'Per grade';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => v.toLocaleString('id-ID'), rp = v => 'Rp' + num(v);
@@ -156,17 +157,22 @@ function agent() {
 }
 
 function student() {
+  // Saring sampai tanggal terpilih; 2025/2026 dibandingkan pada tanggal yang sama setahun sebelumnya
+  const d = new Date(), batas = sampai || new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const batasLalu = (+batas.slice(0, 4) - 1) + batas.slice(4);
+  const siswa = sampai ? D.siswa.filter(x => x.d && x.d <= sampai) : D.siswa;
+  const lalu = D.lalu.map(x => ({g: x.g, ytd: !!x.d && x.d <= batasLalu}));
   const jenjang = g => g.split(' ')[1] || g;
-  const grades = uniq([...Object.keys(D.targetGrade), ...D.siswa.map(x => x.g), ...D.lalu.map(x => x.g)]);
+  const grades = uniq([...Object.keys(D.targetGrade), ...siswa.map(x => x.g), ...lalu.map(x => x.g)]);
   const banding = (label, cocok) => {
-    const now = D.siswa.filter(x => cocok(x.g)).length, old = D.lalu.filter(x => cocok(x.g));
+    const now = siswa.filter(x => cocok(x.g)).length, old = lalu.filter(x => cocok(x.g));
     const ytd = old.filter(x => x.ytd).length, selisih = now - ytd;
     const t = jml(Object.entries(D.targetGrade).filter(e => cocok(e[0])), e => e[1]);
     return [label, now, ytd, (selisih > 0 ? '+' : '') + selisih, old.length, t || '–', pc(now, t)];
   };
   const kepala = ['', 'AY 2627', '2526 (tanggal sama)', 'Selisih', '2526 total', 'Target', 'Capaian'];
-  const kelas = uniq([...Object.keys(D.targetKelas), ...D.siswa.map(x => x.k)]).map(k => {
-    const n = D.siswa.filter(x => x.k === k).length, t = D.targetKelas[k] || 0;
+  const kelas = uniq([...Object.keys(D.targetKelas), ...siswa.map(x => x.k)]).map(k => {
+    const n = siswa.filter(x => x.k === k).length, t = D.targetKelas[k] || 0;
     return [k || 'Belum ada kelas', n, t || '–', pc(n, t)];
   });
   const masuk = g => !level || jenjang(g) === level;
@@ -176,13 +182,14 @@ function student() {
     const [, n, y, , , tj] = banding(j, g => jenjang(g) === j), [r, w] = tumbuh(n, y);
     return kartu(j, num(n), 'j', `Target ${tj} | Capaian ${persen(n, +tj)} | 25/26 YTD ${y} | <span class="${w}">${r}</span>`);
   }).join('');
-  return `<div class="kartu">${kartu('26/27 YTD', now)}${kartu('25/26 YTD', ytd)}${kartu('Growth', gr, warna)}${kartu('Target', t)}${kartu('Achievement', persen(now, +t), 'o')}</div>` +
+  return `<p><label for="sampai">Data sampai tanggal </label><input type="date" id="sampai" value="${sampai}"> <button id="semua">Semua data</button></p>` +
+    `<div class="kartu">${kartu('26/27 YTD', now)}${kartu('25/26 YTD', ytd)}${kartu('Growth', gr, warna)}${kartu('Target', t)}${kartu('Achievement', persen(now, +t), 'o')}</div>` +
     `<select id="lvl" aria-label="Level">${opsi([['', 'Semua level'], ['SD', 'SD'], ['SMP', 'SMP'], ['SMA', 'SMA']], level)}</select> ` +
     tombol(['Per grade', 'Per kelas'], lihat) +
     (lihat === 'Per grade'
       ? `<div class="kartu">${per}</div>` + tabel('User per grade', kepala, grades.filter(masuk).map(g => banding(g || 'Tanpa tingkat', x => x === g)))
       : tabel('User per kelas', ['Kelas','Siswa','Target','Capaian'], kelas.filter(r => !level || masukKelas(r[0]))));
-  function masukKelas(k) { const s = D.siswa.find(x => x.k === k); const g = s ? s.g : k; return level === 'SMA' ? /SMA|^1[012] |SNBT/.test(g) : g.includes(level); }
+  function masukKelas(k) { const s = siswa.find(x => x.k === k); const g = s ? s.g : k; return level === 'SMA' ? /SMA|^1[012] |SNBT/.test(g) : g.includes(level); }
 }
 
 function b2b() {
@@ -215,6 +222,8 @@ function gambar() {
     gambar();
   });
   if ($('agt')) $('agt').onchange = e => { nama = e.target.value; gambar(); };
+  if ($('sampai')) $('sampai').onchange = e => { sampai = e.target.value; gambar(); };
+  if ($('semua')) $('semua').onclick = () => { sampai = ''; gambar(); };
   if ($('bln')) $('bln').onchange = e => { bulan = e.target.value; gambar(); };
   if ($('skl')) $('skl').onchange = e => { sekolah = e.target.value; cari = ''; gambar(); };
   if ($('cari')) $('cari').onchange = e => { cari = e.target.value; gambar(); };
