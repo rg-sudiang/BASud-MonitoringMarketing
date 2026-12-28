@@ -187,6 +187,14 @@ function bulananSiswa(siswa) {
         r.t, persen(r.t, akhir), r.kini === null ? '–' : pc(r.kini, r.t)]));
 }
 
+// Aturan status kelas SD: di bawah 8 projected, 8 s.d. target open, di atas target over capacity
+const MIN_SD = 8;
+function statusKelas(k, n, t) {
+  if (!/\bSD\b/.test(k) || !t) return '–';
+  const [teks, warna] = n < MIN_SD ? ['projected', 'var(--r)'] : n <= t ? ['open', 'var(--g)'] : ['over capacity', '#e8710a'];
+  return {h: `<b style="color:${warna}">${teks}</b>`};
+}
+
 function student() {
   // Saring sampai tanggal terpilih; 2025/2026 dibandingkan pada tanggal yang sama setahun sebelumnya
   const d = new Date(), batas = sampai || new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -204,7 +212,7 @@ function student() {
   const kepala = ['', 'AY 2627', '2526 (tanggal sama)', 'Selisih', '2526 total', 'Target', 'Capaian'];
   const kelas = uniq([...Object.keys(D.targetKelas), ...siswa.map(x => x.k)]).map(k => {
     const n = siswa.filter(x => x.k === k).length, t = D.targetKelas[k] || 0;
-    return [k || 'Belum ada kelas', n, t || '–', pc(n, t)];
+    return [k || 'Belum ada kelas', n, t || '–', pc(n, t), statusKelas(k, n, t)];
   });
   const masuk = g => !level || jenjang(g) === level;
   const [, now, ytd, , , t] = banding('', masuk);
@@ -219,7 +227,7 @@ function student() {
     tombol(['Per grade', 'Per kelas', 'Bulanan'], lihat) +
     (lihat === 'Bulanan' ? bulananSiswa(siswa) : lihat === 'Per grade'
       ? `<div class="kartu">${per}</div>` + tabel('User per grade', kepala, grades.filter(masuk).map(g => banding(g || 'Tanpa tingkat', x => x === g)))
-      : tabel('User per kelas', ['Kelas','Siswa','Target','Capaian'], kelas.filter(r => !level || masukKelas(r[0]))));
+      : tabel('User per kelas', ['Kelas','Siswa','Target','Capaian','Status kelas'], kelas.filter(r => !level || masukKelas(r[0]))));
   function masukKelas(k) { const s = siswa.find(x => x.k === k); const g = s ? s.g : k; return level === 'SMA' ? /SMA|^1[012] |SNBT/.test(g) : g.includes(level); }
 }
 
