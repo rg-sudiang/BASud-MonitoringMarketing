@@ -187,11 +187,12 @@ function bulananSiswa(siswa) {
         r.t, persen(r.t, akhir), r.kini === null ? '–' : pc(r.kini, r.t)]));
 }
 
-// Aturan status kelas SD: di bawah 8 projected, 8 s.d. target open, di atas target over capacity
-const MIN_SD = 8;
+// Status kelas: di bawah minimal projected, minimal s.d. target open, di atas target over capacity
+const MIN_SD = 8, MIN_SMP_SMA = 5;
 function statusKelas(k, n, t) {
-  if (!/\bSD\b/.test(k) || !t) return '–';
-  const [teks, warna] = n < MIN_SD ? ['projected', 'var(--r)'] : n <= t ? ['open', 'var(--g)'] : ['over capacity', '#e8710a'];
+  if (!t) return '–';
+  const min = /\bSD\b/.test(k) ? MIN_SD : MIN_SMP_SMA;
+  const [teks, warna] = n < min ? ['projected', 'var(--r)'] : n <= t ? ['open', 'var(--g)'] : ['over capacity', '#e8710a'];
   return {h: `<b style="color:${warna}">${teks}</b>`};
 }
 
