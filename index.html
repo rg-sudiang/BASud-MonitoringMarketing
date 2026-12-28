@@ -89,14 +89,17 @@ const opsi = (arr, pilih) => arr.map(([v, t]) => `<option value="${esc(v)}"${v =
 const namaBulan = m => { const b = BLN[+m.slice(5) - 1]; return b[0].toUpperCase() + b.slice(1) + ' ' + m.slice(0, 4); };
 
 const MULAI = '2026-06';
-const semuaBulan = () => uniq([...D.user, ...D.revenue].map(x => x.m).filter(m => m >= MULAI)).sort().reverse();
-// Sheet target hanya berisi nama bulan: dipakai untuk bulan terbaru dengan nama itu
-const targetDi = m => semuaBulan().find(x => x.slice(5) === m.slice(5)) === m ? D.target.filter(x => x.b === BLN[+m.slice(5) - 1]) : [];
+// Juni 2026 sampai Juni 2027
+const semuaBulan = () => Array.from({length: 13}, (_, i) => `${2026 + Math.floor((5 + i) / 12)}-${String((5 + i) % 12 + 1).padStart(2, '0')}`);
+// Bulan berjalan sebagai pilihan awal
+const bulanIni = () => { const d = new Date(), m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; return semuaBulan().includes(m) ? m : MULAI; };
+// Target tanpa tahun: Juni-Desember = 2026, Januari-Mei = 2027. Tulis "Juni 2027" untuk tahun berikutnya
+const targetDi = m => D.target.filter(x => x.b === BLN[+m.slice(5) - 1] && (x.y || (BLN.indexOf(x.b) >= 5 ? 2026 : 2027)) === +m.slice(0, 4));
 function pekanDi(m) {
   const th = +m.slice(0, 4), bl = +m.slice(5) - 1, awal = 1 + (8 - new Date(th, bl, 1).getDay()) % 7;
   const hari = d => new Date(th, bl, d).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'});
   return [1, 2, 3, 4, 5].filter(w => awal + (w - 1) * 7 <= new Date(th, bl + 1, 0).getDate())
-    .map(w => ({w, ket: `${hari(awal + (w - 1) * 7)} - ${hari(awal + w * 7 - 1)}`}));
+    .map(w => ({w, ket: `${hari(w === 1 ? 1 : awal + (w - 1) * 7)} - ${hari(awal + w * 7 - 1)}`}));
 }
 // Capaian user dan revenue untuk satu bulan, pekan (0 = semua) dan agent (kosong = semua)
 function hitung(m, w, a) {
@@ -112,7 +115,7 @@ const KOLOM = ['User', 'Target user', 'Capaian', 'Revenue', 'Target revenue', 'C
 
 function achievement() {
   const list = semuaBulan();
-  if (!list.includes(bulan)) bulan = list[0] || '';
+  if (!list.includes(bulan)) bulan = bulanIni();
   if (!bulan) return '<p>Belum ada data.</p>';
   const pekan = pekanDi(bulan);
   if (!pekan.some(p => p.w === minggu)) minggu = 0;
@@ -141,10 +144,10 @@ function agent() {
   const names = uniq([...D.target, ...D.revenue, ...D.user].map(x => x.a)).filter(n => n && n !== 'Tanpa agent');
   const list = semuaBulan();
   if (!names.includes(nama)) nama = names[0] || '';
-  if (!list.includes(bulan)) bulan = list[0] || '';
+  if (!list.includes(bulan)) bulan = bulanIni();
   if (!nama || !bulan) return '<p>Belum ada data.</p>';
   const data = mode === 'bulan'
-    ? list.slice(0, 12).reverse().map(m => ({label: namaBulan(m), x: hitung(m, 0, nama)}))
+    ? list.map(m => ({label: namaBulan(m), x: hitung(m, 0, nama)}))
     : pekanDi(bulan).map(p => ({label: `Week ${p.w}`, x: hitung(bulan, p.w, nama)}));
   return `<p><select id="agt" aria-label="Agent">${opsi(names.map(n => [n, n]), nama)}</select> ${mode === 'pekan' ? pilihBulan(list) : ''}</p>` +
     pil('mode', [['bulan', 'Per bulan'], ['pekan', 'Per week']], mode) +
