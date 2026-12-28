@@ -160,12 +160,39 @@ function agent() {
     tabel(mode === 'bulan' ? 'Rincian per bulan (sejak Juni 2026)' : 'Rincian per week, ' + namaBulan(bulan), ['Periode', ...KOLOM], data.map(d => barisCapaian(d.label, d.x)));
 }
 
+function bulananSiswa(siswa) {
+  const T = D.targetBulan || [], akhir = T.length ? T[T.length - 1].t : 0;
+  const batas = (sampai || hariIni()).slice(0, 7);
+  const hitungSd = (data, m) => data.filter(x => x.d && x.d.slice(0, 7) <= m).length;
+  const baris = T.map((x, i) => {
+    const thnLalu = (+x.m.slice(0, 4) - 1) + x.m.slice(4), ada = x.m <= batas;
+    const kini = ada ? hitungSd(siswa, x.m) : null, lalu = hitungSd(D.lalu, thnLalu);
+    return {m: x.m, t: x.t, kini, lalu, baru: ada ? kini - (i ? hitungSd(siswa, T[i - 1].m) : 0) : null,
+      baruLalu: lalu - (i ? hitungSd(D.lalu, (+T[i - 1].m.slice(0, 4) - 1) + T[i - 1].m.slice(4)) : 0)};
+  });
+  const maks = Math.max(1, ...baris.flatMap(r => [r.t, r.kini || 0, r.lalu])) * 1.1;
+  const X = i => 40 + i * 55, Y = v => 250 - v / maks * 230;
+  const garis = (k, warna, gaya, nama) => {
+    const titik = baris.map((r, i) => r[k] === null ? null : [X(i), Y(r[k]), r]).filter(Boolean);
+    return `<polyline fill="none" stroke="${warna}" stroke-width="2.5" ${gaya} points="${titik.map(p => p[0] + ',' + p[1]).join(' ')}"/>` +
+      titik.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${warna}"><title>${nama} ${namaBulan(p[2].m)}: ${p[2][k]}</title></circle>`).join('');
+  };
+  const svg = `<svg viewBox="0 0 1060 275" style="width:100%;min-width:760px;font-size:11px" role="img" aria-label="Grafik capaian bulanan">` +
+    baris.map((r, i) => `<text x="${X(i)}" y="268" text-anchor="middle" fill="var(--m)">${BLN[+r.m.slice(5) - 1].slice(0, 3)} ${r.m.slice(2, 4)}</text>` +
+      (r.kini === null ? '' : `<text x="${X(i)}" y="${Y(r.kini) - 9}" text-anchor="middle" font-weight="700" fill="var(--t)">${r.kini}</text>`)).join('') +
+    garis('t', 'var(--a2)', 'stroke-dasharray="6 5"', 'Target') + garis('lalu', '#8b8fa3', '', 'AY 2526') + garis('kini', 'var(--o)', '', 'AY 2627') + '</svg>';
+  return `<h2>Capaian kumulatif per bulan (semua level)</h2><div class="x grafik"><div class="legenda"><span style="background:var(--o)"></span>AY 2627 <span style="background:#8b8fa3"></span>AY 2526 <span style="background:var(--a2)"></span>Target 2627 (garis putus)</div>${svg}</div>` +
+    tabel('Rekap bulanan', ['Bulan', 'Baru 2627', 'Baru 2526', 'Kumulatif 2627', 'Kumulatif 2526', 'Selisih', 'Target', '% target bulan', 'Capaian'],
+      baris.map(r => [namaBulan(r.m), r.baru ?? '–', r.baruLalu, r.kini ?? '–', r.lalu, r.kini === null ? '–' : (r.kini > r.lalu ? '+' : '') + (r.kini - r.lalu),
+        r.t, persen(r.t, akhir), r.kini === null ? '–' : pc(r.kini, r.t)]));
+}
+
 function student() {
   // Saring sampai tanggal terpilih; 2025/2026 dibandingkan pada tanggal yang sama setahun sebelumnya
   const d = new Date(), batas = sampai || new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const batasLalu = (+batas.slice(0, 4) - 1) + batas.slice(4);
   const siswa = sampai ? D.siswa.filter(x => x.d && x.d <= sampai) : D.siswa;
-  const lalu = D.lalu.map(x => ({g: x.g, ytd: !!x.d && x.d <= batasLalu}));
+  const lalu = D.lalu.map(x => ({g: x.g, d: x.d, ytd: !!x.d && x.d <= batasLalu}));
   const jenjang = g => g.split(' ')[1] || g;
   const grades = uniq([...Object.keys(D.targetGrade), ...siswa.map(x => x.g), ...lalu.map(x => x.g)]);
   const banding = (label, cocok) => {
@@ -189,8 +216,8 @@ function student() {
   return `<p><label for="sampai">Data sampai tanggal </label><input type="date" id="sampai" value="${sampai}"> <button id="semua">Semua data</button></p>` +
     `<div class="kartu">${kartu('26/27 YTD', now)}${kartu('25/26 YTD', ytd)}${kartu('Growth', gr, warna)}${kartu('Target', t)}${kartu('Achievement', persen(now, +t), 'o')}</div>` +
     `<select id="lvl" aria-label="Level">${opsi([['', 'Semua level'], ['SD', 'SD'], ['SMP', 'SMP'], ['SMA', 'SMA']], level)}</select> ` +
-    tombol(['Per grade', 'Per kelas'], lihat) +
-    (lihat === 'Per grade'
+    tombol(['Per grade', 'Per kelas', 'Bulanan'], lihat) +
+    (lihat === 'Bulanan' ? bulananSiswa(siswa) : lihat === 'Per grade'
       ? `<div class="kartu">${per}</div>` + tabel('User per grade', kepala, grades.filter(masuk).map(g => banding(g || 'Tanpa tingkat', x => x === g)))
       : tabel('User per kelas', ['Kelas','Siswa','Target','Capaian'], kelas.filter(r => !level || masukKelas(r[0]))));
   function masukKelas(k) { const s = siswa.find(x => x.k === k); const g = s ? s.g : k; return level === 'SMA' ? /SMA|^1[012] |SNBT/.test(g) : g.includes(level); }
