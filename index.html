@@ -96,14 +96,15 @@ const MULAI = '2026-06';
 // Juni 2026 sampai Juni 2027
 const semuaBulan = () => Array.from({length: 13}, (_, i) => `${2026 + Math.floor((5 + i) / 12)}-${String((5 + i) % 12 + 1).padStart(2, '0')}`);
 // Bulan berjalan sebagai pilihan awal
-const bulanIni = () => { const d = new Date(), m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; return semuaBulan().includes(m) ? m : MULAI; };
+const bulanIni = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 3); const m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; return semuaBulan().includes(m) ? m : MULAI; };
 // Target tanpa tahun: Juni-Desember = 2026, Januari-Mei = 2027. Tulis "Juni 2027" untuk tahun berikutnya
 const targetDi = m => D.target.filter(x => x.b === BLN[+m.slice(5) - 1] && (x.y || (BLN.indexOf(x.b) >= 5 ? 2026 : 2027)) === +m.slice(0, 4));
 function pekanDi(m) {
-  const th = +m.slice(0, 4), bl = +m.slice(5) - 1, awal = 1 + (8 - new Date(th, bl, 1).getDay()) % 7;
+  const th = +m.slice(0, 4), bl = +m.slice(5) - 1;
+  const kamis = 1 + (11 - new Date(th, bl, 1).getDay()) % 7, akhir = new Date(th, bl + 1, 0).getDate();
   const hari = d => new Date(th, bl, d).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'});
-  return [1, 2, 3, 4, 5].filter(w => awal + (w - 1) * 7 <= new Date(th, bl + 1, 0).getDate())
-    .map(w => ({w, ket: `${hari(w === 1 ? 1 : awal + (w - 1) * 7)} - ${hari(awal + w * 7 - 1)}`}));
+  return [1, 2, 3, 4, 5].filter(w => kamis + (w - 1) * 7 <= akhir)
+    .map(w => ({w, ket: `${hari(kamis - 3 + (w - 1) * 7)} - ${hari(kamis + 3 + (w - 1) * 7)}`}));
 }
 // Capaian user dan revenue untuk satu bulan, pekan (0 = semua) dan agent (kosong = semua)
 function hitung(m, w, a) {
@@ -212,10 +213,25 @@ function b2b() {
     tabel(`Siswa (${daftar.length} dari ${siswa.length})`, ['No','Nama','Paket','FEC'], daftar.map((x, i) => [i + 1, x.n, x.p, x.f])) + '</div>';
 }
 
+let bulanPiket = '';
+const hariIni = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const tglPanjang = d => d ? new Date(d + 'T00:00').toLocaleDateString('id-ID', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) : '–';
+
+function piket() {
+  const data = D.piket || [], kini = hariIni();
+  const list = uniq([...data.map(x => x.d.slice(0, 7)), kini.slice(0, 7)].filter(Boolean)).sort().reverse();
+  if (!list.includes(bulanPiket)) bulanPiket = kini.slice(0, 7);
+  const petugas = data.filter(x => x.d === kini).map(x => x.n).join(', ');
+  const jadwal = data.filter(x => x.d.startsWith(bulanPiket)).sort((a, b) => a.d.localeCompare(b.d));
+  return `<div class="kartu">${kartu('Piket hari ini', esc(petugas || 'Belum dijadwalkan'), '', tglPanjang(kini))}</div>` +
+    `<p><select id="blp" aria-label="Bulan piket">${opsi(list.map(m => [m, namaBulan(m)]), bulanPiket)}</select></p>` +
+    tabel('Jadwal piket', ['Hari/Tanggal', 'Petugas', 'Keterangan'], jadwal.map(x => [tglPanjang(x.d) + (x.d === kini ? ' (hari ini)' : ''), x.n, x.k]));
+}
+
 function gambar() {
-  $('nav').innerHTML = ['Achievement','Agent','Student','B2B'].map(n => `<button aria-selected="${n === menu}">${n}</button>`).join('');
+  $('nav').innerHTML = ['Achievement','Agent','Student','B2B','Piket'].map(n => `<button aria-selected="${n === menu}">${n}</button>`).join('');
   [...$('nav').children].forEach(b => b.onclick = () => { menu = b.textContent; gambar(); });
-  $('isi').innerHTML = {Achievement: achievement, Agent: agent, Student: student, B2B: b2b}[menu]();
+  $('isi').innerHTML = {Achievement: achievement, Agent: agent, Student: student, B2B: b2b, Piket: piket}[menu]();
   $('isi').querySelectorAll?.('.tab button').forEach(b => b.onclick = () => { lihat = b.dataset.v; gambar(); });
   if ($('lvl')) $('lvl').onchange = e => { level = e.target.value; gambar(); };
   if ($('mgg')) $('mgg').onchange = e => { minggu = +e.target.value; gambar(); };
@@ -227,6 +243,7 @@ function gambar() {
   if ($('agt')) $('agt').onchange = e => { nama = e.target.value; gambar(); };
   if ($('sampai')) $('sampai').onchange = e => { sampai = e.target.value; gambar(); };
   if ($('semua')) $('semua').onclick = () => { sampai = ''; gambar(); };
+  if ($('blp')) $('blp').onchange = e => { bulanPiket = e.target.value; gambar(); };
   if ($('bln')) $('bln').onchange = e => { bulan = e.target.value; gambar(); };
   if ($('skl')) $('skl').onchange = e => { sekolah = e.target.value; cari = ''; gambar(); };
   if ($('cari')) $('cari').onchange = e => { cari = e.target.value; gambar(); };
