@@ -64,6 +64,7 @@ table{font-size:12px}th,td{padding:8px 12px}th{font-size:11px;text-transform:upp
 .logo{display:flex;gap:14px;align-items:center;background:#fff;border-radius:16px;padding:8px 14px}
 header .logo img{height:48px;width:auto;padding:0;border-radius:0}
 @media(max-width:520px){header .logo img{height:36px}}
+.kbm{white-space:pre-line;min-width:260px;line-height:1.5}
 </style></head><body><main>
 <header><span class="logo"><img src="logo-ruangguru.png" alt="Ruangguru"><img src="logo-brainacademy.png" alt="Brain Academy by Ruangguru"></span><div><small>Dashboard Monitoring Marketing</small><h1>Brain Academy Sudiang</h1><p id="info">Masukkan kode akses untuk membuka dashboard.</p></div><button id="segar" hidden>Refresh data</button></header>
 <div id="masuk"><input type="password" id="kode" aria-label="Kode akses" placeholder="Kode akses"> <button id="buka">Buka</button></div>
@@ -187,12 +188,12 @@ function bulananSiswa(siswa) {
         r.t, persen(r.t, akhir), r.kini === null ? '–' : pc(r.kini, r.t)]));
 }
 
-// Status kelas: di bawah minimal projected, minimal s.d. target open, di atas target over capacity
+// Status kelas: di bawah minimal projected, minimal s.d. target opened, di atas target over capacity
 const MIN_SD = 8, MIN_SMP_SMA = 5;
 function statusKelas(k, n, t) {
   if (!t) return '–';
   const min = /\bSD\b/.test(k) ? MIN_SD : MIN_SMP_SMA;
-  const [teks, warna] = n < min ? ['projected', 'var(--r)'] : n <= t ? ['open', 'var(--g)'] : ['over capacity', '#e8710a'];
+  const [teks, warna] = n < min ? ['projected', 'var(--r)'] : n <= t ? ['opened', 'var(--g)'] : ['over capacity', '#e8710a'];
   return {h: `<b style="color:${warna}">${teks}</b>`};
 }
 
@@ -213,7 +214,7 @@ function student() {
   const kepala = ['', 'AY 2627', '2526 (tanggal sama)', 'Selisih', '2526 total', 'Target', 'Capaian'];
   const kelas = uniq([...Object.keys(D.targetKelas), ...siswa.map(x => x.k)]).map(k => {
     const n = siswa.filter(x => x.k === k).length, t = D.targetKelas[k] || 0;
-    return [k || 'Belum ada kelas', n, t || '–', pc(n, t), statusKelas(k, n, t)];
+    return [k || 'Belum ada kelas', n, t || '–', pc(n, t), statusKelas(k, n, t), ((D.infoKelas || {})[k] || {}).sa || '–', {h: `<div class="kbm">${esc(((D.infoKelas || {})[k] || {}).kbm || '–')}</div>`}];
   });
   const masuk = g => !level || jenjang(g) === level;
   const [, now, ytd, , , t] = banding('', masuk);
@@ -228,7 +229,7 @@ function student() {
     tombol(['Per grade', 'Per kelas', 'Bulanan'], lihat) +
     (lihat === 'Bulanan' ? bulananSiswa(siswa) : lihat === 'Per grade'
       ? `<div class="kartu">${per}</div>` + tabel('User per grade', kepala, grades.filter(masuk).map(g => banding(g || 'Tanpa tingkat', x => x === g)))
-      : tabel('User per kelas', ['Kelas','Siswa','Target','Capaian','Status kelas'], kelas.filter(r => !level || masukKelas(r[0]))));
+      : tabel('User per kelas', ['Kelas','Siswa','Target','Capaian','Status kelas','Student Advisor','Jadwal KBM'], kelas.filter(r => !level || masukKelas(r[0]))));
   function masukKelas(k) { const s = siswa.find(x => x.k === k); const g = s ? s.g : k; return level === 'SMA' ? /SMA|^1[012] |SNBT/.test(g) : g.includes(level); }
 }
 
