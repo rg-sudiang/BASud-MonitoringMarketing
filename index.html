@@ -53,6 +53,14 @@ table{font-size:12px}th,td{padding:8px 12px}th{font-size:11px;text-transform:upp
 :root{--kaca:#ffffffa8;--tepi:#ffffffd0;--b1:#93c2fa}
 [data-tema=hijau]{--b1:#a4dcb8}[data-tema=ungu]{--b1:#c4b2f5}[data-tema=marun]{--b1:#f2b5ae}
 [data-tema=gelap]{--kaca:#ffffff12;--tepi:#ffffff22;--b1:#163a5c}
+.pil{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.pil button{background:var(--kaca);border:1px solid var(--tepi);color:var(--aksen);font-weight:700;line-height:1.3}
+.pil button[aria-selected=true]{background:var(--o);color:#fff}.pil small{font-weight:400;font-size:10px}
+.grafik{padding:12px}.legenda{font-size:11px;color:var(--m)}.legenda span{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px}
+.c{background:var(--o)}.t{background:var(--a2);opacity:.45}
+.plot{display:flex;gap:12px;min-width:max-content;padding-top:10px}.grup{flex:1;min-width:105px;display:flex;flex-direction:column;align-items:center;font-size:11px;gap:2px}
+.btg{height:140px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:5px;border-bottom:1px solid var(--l)}.btg i{width:26px;border-radius:6px 6px 0 0}
+.plot{width:100%}.grup small{color:var(--m)}.grup span{font-weight:700}
+.gulir .x{max-height:420px;overflow:auto}
 </style></head><body><main>
 <header><div class="lencana">BASUD</div><div><small>Dashboard Monitoring Marketing</small><h1>Brain Academy Sudiang</h1><p id="info">Masukkan kode akses untuk membuka dashboard.</p></div><button id="segar" hidden>Refresh data</button></header>
 <div id="masuk"><input type="password" id="kode" aria-label="Kode akses" placeholder="Kode akses"> <button id="buka">Buka</button></div>
@@ -64,7 +72,7 @@ table{font-size:12px}th,td{padding:8px 12px}th{font-size:11px;text-transform:upp
 <script>
 const $ = i => document.getElementById(i);
 const BLN = ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
-let D, menu = 'Agent', minggu = 0, bulan = '', sekolah = '', cari = '', level = '', lihat = 'Per grade';
+let D, menu = 'Achievement', mode = 'bulan', nama = '', minggu = 0, bulan = '', sekolah = '', cari = '', level = '', lihat = 'Per grade';
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => v.toLocaleString('id-ID'), rp = v => 'Rp' + num(v);
 const jml = (a, f = () => 1) => a.reduce((s, x) => s + f(x), 0);
@@ -80,44 +88,67 @@ const pc = (a, t) => ({h: capai(a, t)});
 const opsi = (arr, pilih) => arr.map(([v, t]) => `<option value="${esc(v)}"${v === pilih ? ' selected' : ''}>${esc(t)}</option>`).join('');
 const namaBulan = m => { const b = BLN[+m.slice(5) - 1]; return b[0].toUpperCase() + b.slice(1) + ' ' + m.slice(0, 4); };
 
-function agent() {
-  const list = uniq([...D.user, ...D.revenue].map(x => x.m).filter(Boolean)).sort().reverse();
-  if (!list.includes(bulan)) bulan = list[0] || '';
-  const um = D.user.filter(x => x.m === bulan), rm = D.revenue.filter(x => x.m === bulan);
-  const tm = D.target.filter(x => x.b === BLN[+bulan.slice(5) - 1]);
-  const pas = x => !minggu || x.w === minggu;
-  const u = um.filter(pas), r = rm.filter(pas), t = tm.filter(pas);
-  // Senin pertama di bulan terpilih
-  const th = +bulan.slice(0, 4), bl = +bulan.slice(5) - 1, awal = 1 + (8 - new Date(th, bl, 1).getDay()) % 7;
+const semuaBulan = () => uniq([...D.user, ...D.revenue].map(x => x.m).filter(Boolean)).sort().reverse();
+// Sheet target hanya berisi nama bulan: dipakai untuk bulan terbaru dengan nama itu
+const targetDi = m => semuaBulan().find(x => x.slice(5) === m.slice(5)) === m ? D.target.filter(x => x.b === BLN[+m.slice(5) - 1]) : [];
+function pekanDi(m) {
+  const th = +m.slice(0, 4), bl = +m.slice(5) - 1, awal = 1 + (8 - new Date(th, bl, 1).getDay()) % 7;
   const hari = d => new Date(th, bl, d).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'});
-  const pekanList = [1, 2, 3, 4, 5].filter(w => awal + (w - 1) * 7 <= new Date(th, bl + 1, 0).getDate());
-  const rentang = w => `Week ${w} (${hari(awal + (w - 1) * 7)} - ${hari(awal + w * 7 - 1)})`;
-  if (!pekanList.includes(minggu)) minggu = 0;
-  const semua = uniq([...um, ...rm, ...tm].map(x => x.a));
-  const rincian = (judul, data, target, nilai, kunci, format) => tabel(judul, ['Agent', ...pekanList.map(w => 'Week ' + w), 'Total'],
-    [...semua, 'Total'].map(n => {
-      const sel = w => {
-        const cocok = x => (n === 'Total' || x.a === n) && (!w || x.w === w);
-        const a = jml(data.filter(cocok), nilai), tg = jml(target.filter(cocok), x => x[kunci]);
-        return tg ? `${format(a)} / ${format(tg)}` : format(a);
-      };
-      return [n, ...pekanList.map(sel), sel(0)];
-    }));
-  const names = uniq([...u, ...r, ...t].map(x => x.a));
-  const baris = names.map(n => {
-    const mine = x => x.a === n, a = u.filter(mine).length, v = jml(r.filter(mine), x => x.v);
-    const tu = jml(t.filter(mine), x => x.u), tv = jml(t.filter(mine), x => x.v);
-    return [n, a, tu || '–', pc(a, tu), rp(v), tv ? rp(tv) : '–', pc(v, tv)];
-  }).sort((a, b) => b[1] - a[1]);
-  const TU = jml(t, x => x.u), TV = jml(t, x => x.v), V = jml(r, x => x.v);
-  const punya = new Set(t.map(x => x.a)), UT = u.filter(x => punya.has(x.a)).length, VT = jml(r.filter(x => punya.has(x.a)), x => x.v);
-  baris.push(['Total', u.length, TU || '–', pc(UT, TU), rp(V), TV ? rp(TV) : '–', pc(VT, TV)]);
-  return `<p><select id="bln" aria-label="Bulan">${opsi(list.map(m => [m, namaBulan(m)]), bulan)}</select> <select id="mgg" aria-label="Pekan">${opsi([['0', 'Satu bulan penuh'], ...pekanList.map(w => [String(w), rentang(w)])], String(minggu))}</select></p><div class="kartu">` +
-    kartu('User', u.length) + kartu('Target user', TU || '–') + kartu('Capaian user', persen(UT, TU), 'o', 'Agent yang punya target') +
-    kartu('Revenue', rp(V)) + kartu('Target revenue', TV ? rp(TV) : '–') + kartu('Capaian revenue', persen(VT, TV), 'o', 'Agent yang punya target') + '</div>' +
-    tabel('Capaian per agent' + (minggu ? ', ' + rentang(minggu) : ''), ['Agent','User','Target','Capaian','Revenue','Target','Capaian'], baris) +
-    rincian('User per pekan (capaian / target)', um, tm, () => 1, 'u', num) +
-    rincian('Revenue per pekan (capaian / target)', rm, tm, x => x.v, 'v', rp);
+  return [1, 2, 3, 4, 5].filter(w => awal + (w - 1) * 7 <= new Date(th, bl + 1, 0).getDate())
+    .map(w => ({w, ket: `${hari(awal + (w - 1) * 7)} - ${hari(awal + w * 7 - 1)}`}));
+}
+// Capaian user dan revenue untuk satu bulan, pekan (0 = semua) dan agent (kosong = semua)
+function hitung(m, w, a) {
+  const pas = x => (!w || x.w === w) && (!a || x.a === a);
+  const t = targetDi(m).filter(pas);
+  return {u: D.user.filter(x => x.m === m && pas(x)).length, tu: jml(t, x => x.u),
+    v: jml(D.revenue.filter(x => x.m === m && pas(x)), x => x.v), tv: jml(t, x => x.v)};
+}
+const pil = (k, daftar, pilih) => `<div class="pil">${daftar.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-selected="${String(v) === String(pilih)}">${t}</button>`).join('')}</div>`;
+const pilihBulan = list => `<select id="bln" aria-label="Bulan">${opsi(list.map(m => [m, namaBulan(m)]), bulan)}</select>`;
+const barisCapaian = (n, x) => [n, x.u, x.tu || '–', pc(x.u, x.tu), rp(x.v), x.tv ? rp(x.tv) : '–', pc(x.v, x.tv)];
+const KOLOM = ['User', 'Target user', 'Capaian', 'Revenue', 'Target revenue', 'Capaian'];
+
+function achievement() {
+  const list = semuaBulan();
+  if (!list.includes(bulan)) bulan = list[0] || '';
+  if (!bulan) return '<p>Belum ada data.</p>';
+  const pekan = pekanDi(bulan);
+  if (!pekan.some(p => p.w === minggu)) minggu = 0;
+  const bertarget = uniq(targetDi(bulan).map(x => x.a));
+  const semua = hitung(bulan, minggu);
+  const jumlah = bertarget.map(a => hitung(bulan, minggu, a)).reduce((s, x) => ({u: s.u + x.u, tu: s.tu + x.tu, v: s.v + x.v, tv: s.tv + x.tv}), {u: 0, tu: 0, v: 0, tv: 0});
+  const baris = bertarget.map(a => barisCapaian(a, hitung(bulan, minggu, a)));
+  if (baris.length) baris.push(barisCapaian('Total agent bertarget', jumlah));
+  baris.push(barisCapaian('TOTAL CABANG', semua));
+  const periode = namaBulan(bulan) + (minggu ? `, Week ${minggu}` : ', sebulan penuh');
+  return `<p>${pilihBulan(list)}</p>` + pil('minggu', [[0, 'Sebulan penuh'], ...pekan.map(p => [p.w, `Week ${p.w}<br><small>${p.ket}</small>`])], minggu) +
+    `<div class="kartu">${kartu('User cabang', semua.u)}${kartu('Target user', semua.tu || '–')}${kartu('Capaian user', persen(semua.u, semua.tu), 'o')}` +
+    `${kartu('Revenue cabang', rp(semua.v))}${kartu('Target revenue', semua.tv ? rp(semua.tv) : '–')}${kartu('Capaian revenue', persen(semua.v, semua.tv), 'o')}</div>` +
+    tabel('Capaian agent, ' + periode, ['Agent', ...KOLOM], baris);
+}
+
+function grafik(judul, data, kunci, target, format) {
+  const maks = Math.max(1, ...data.flatMap(d => [d.x[kunci], d.x[target]]));
+  const batang = (v, kelas, nama) => `<i class="${kelas}" style="height:${v / maks * 100}%" title="${nama}: ${format(v)}"></i>`;
+  return `<h2>${judul}</h2><div class="x grafik"><div class="legenda"><span class="c"></span>Capaian <span class="t"></span>Target</div><div class="plot">` +
+    data.map(d => `<div class="grup"><div class="btg">${batang(d.x[kunci], 'c', 'Capaian')}${batang(d.x[target], 't', 'Target')}</div>` +
+      `<b>${format(d.x[kunci])}</b><small>target ${d.x[target] ? format(d.x[target]) : '–'}</small><span>${d.label}</span></div>`).join('') + '</div></div>';
+}
+
+function agent() {
+  const names = uniq([...D.target, ...D.revenue, ...D.user].map(x => x.a)).filter(n => n && n !== 'Tanpa agent');
+  const list = semuaBulan();
+  if (!names.includes(nama)) nama = names[0] || '';
+  if (!list.includes(bulan)) bulan = list[0] || '';
+  if (!nama || !bulan) return '<p>Belum ada data.</p>';
+  const data = mode === 'bulan'
+    ? list.slice(0, 6).reverse().map(m => ({label: namaBulan(m), x: hitung(m, 0, nama)}))
+    : pekanDi(bulan).map(p => ({label: `Week ${p.w}`, x: hitung(bulan, p.w, nama)}));
+  return `<p><select id="agt" aria-label="Agent">${opsi(names.map(n => [n, n]), nama)}</select> ${mode === 'pekan' ? pilihBulan(list) : ''}</p>` +
+    pil('mode', [['bulan', 'Per bulan'], ['pekan', 'Per week']], mode) +
+    grafik('User: ' + esc(nama), data, 'u', 'tu', num) + grafik('Revenue: ' + esc(nama), data, 'v', 'tv', rp) +
+    tabel(mode === 'bulan' ? 'Rincian per bulan (6 bulan terakhir)' : 'Rincian per week, ' + namaBulan(bulan), ['Periode', ...KOLOM], data.map(d => barisCapaian(d.label, d.x)));
 }
 
 function student() {
@@ -152,22 +183,36 @@ function student() {
 
 function b2b() {
   const s = D.b2b, m = D.siswaB2B;
-  const daftar = m.filter(x => (!sekolah || x.s === sekolah) && x.n.toLowerCase().includes(cari.toLowerCase()));
-  return `<div class="kartu">${kartu('Sekolah mitra', uniq(s.map(x => x.s)).length)}${kartu('Siswa terdaftar', num(jml(s, x => x.n)))}${kartu('Nilai kerja sama', rp(jml(s, x => x.v)))}${kartu('Belum lunas', s.filter(x => x.b.toUpperCase() !== 'LUNAS').length, 'o')}</div>` +
-    tabel('Rekap kerja sama', ['Sekolah','Tingkat','Produk','Siswa','Nilai','Pembayaran','Status'], s.map(x => [x.s, x.t, x.p, x.n, rp(x.v), x.b, x.k])) +
-    `<p><select id="skl" aria-label="Sekolah">${opsi([['', 'Semua sekolah'], ...uniq(m.map(x => x.s)).map(v => [v, v])], sekolah)}</select> <input id="cari" placeholder="Cari nama, lalu Enter" value="${esc(cari)}"></p>` +
-    tabel(`Siswa B2B (${daftar.length})`, ['Nama','Sekolah','Paket','FEC'], daftar.map(x => [x.n, x.s, x.p, x.f]));
+  const sama = x => x.s.toUpperCase() === sekolah.toUpperCase();
+  const daftarSekolah = uniq(s.map(x => x.s)).sort();
+  if (sekolah && !daftarSekolah.includes(sekolah)) sekolah = '';
+  const ringkas = (data, label) => `<div class="kartu">${label}${kartu('Siswa terdaftar', num(jml(data, x => x.n)))}${kartu('Nilai kerja sama', rp(jml(data, x => x.v)))}${kartu('Belum lunas', data.filter(x => x.b.toUpperCase() !== 'LUNAS').length, 'o')}</div>`;
+  const atas = ringkas(s, kartu('Sekolah mitra', daftarSekolah.length)) +
+    `<p><select id="skl" aria-label="Sekolah">${opsi([['', 'Pilih sekolah…'], ...daftarSekolah.map(v => [v, v])], sekolah)}</select></p>`;
+  if (!sekolah) return atas + '<p>Pilih sekolah untuk melihat data kerja sama dan siswanya.</p>';
+  const ks = s.filter(sama), siswa = m.filter(sama);
+  const daftar = siswa.filter(x => x.n.toLowerCase().includes(cari.toLowerCase()));
+  return atas + ringkas(ks, kartu('Kerja sama', ks.length)) +
+    tabel('Data kerja sama: ' + esc(sekolah), ['Tingkat','Produk','Siswa','Nilai','Pembayaran','Status'], ks.map(x => [x.t, x.p, x.n, rp(x.v), x.b, x.k])) +
+    `<p><input id="cari" placeholder="Cari nama siswa, lalu Enter" value="${esc(cari)}"></p><div class="gulir">` +
+    tabel(`Siswa (${daftar.length} dari ${siswa.length})`, ['No','Nama','Paket','FEC'], daftar.map((x, i) => [i + 1, x.n, x.p, x.f])) + '</div>';
 }
 
 function gambar() {
-  $('nav').innerHTML = ['Agent','Student','B2B'].map(n => `<button aria-selected="${n === menu}">${n}</button>`).join('');
+  $('nav').innerHTML = ['Achievement','Agent','Student','B2B'].map(n => `<button aria-selected="${n === menu}">${n}</button>`).join('');
   [...$('nav').children].forEach(b => b.onclick = () => { menu = b.textContent; gambar(); });
-  $('isi').innerHTML = {Agent: agent, Student: student, B2B: b2b}[menu]();
+  $('isi').innerHTML = {Achievement: achievement, Agent: agent, Student: student, B2B: b2b}[menu]();
   $('isi').querySelectorAll?.('.tab button').forEach(b => b.onclick = () => { lihat = b.dataset.v; gambar(); });
   if ($('lvl')) $('lvl').onchange = e => { level = e.target.value; gambar(); };
   if ($('mgg')) $('mgg').onchange = e => { minggu = +e.target.value; gambar(); };
+  $('isi').querySelectorAll?.('.pil button').forEach(b => b.onclick = () => {
+    const {k, v} = b.closest('button').dataset;
+    if (k === 'minggu') minggu = +v; else mode = v;
+    gambar();
+  });
+  if ($('agt')) $('agt').onchange = e => { nama = e.target.value; gambar(); };
   if ($('bln')) $('bln').onchange = e => { bulan = e.target.value; gambar(); };
-  if ($('skl')) $('skl').onchange = e => { sekolah = e.target.value; gambar(); };
+  if ($('skl')) $('skl').onchange = e => { sekolah = e.target.value; cari = ''; gambar(); };
   if ($('cari')) $('cari').onchange = e => { cari = e.target.value; gambar(); };
 }
 
