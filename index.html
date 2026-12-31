@@ -111,13 +111,14 @@ function pekanDi(m) {
 function hitung(m, w, a) {
   const pas = x => (!w || x.w === w) && (!a || x.a === a);
   const t = targetDi(m).filter(pas);
-  return {u: D.user.filter(x => x.m === m && pas(x)).length, tu: jml(t, x => x.u),
+  const us = D.user.filter(x => x.m === m && pas(x)), u28 = us.filter(x => x.ta === '2728').length;
+  return {u27: us.length - u28, u28, u: us.length, tu: jml(t, x => x.u),
     v: jml(D.revenue.filter(x => x.m === m && pas(x)), x => x.v), tv: jml(t, x => x.v)};
 }
 const pil = (k, daftar, pilih) => `<div class="pil">${daftar.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-selected="${String(v) === String(pilih)}">${t}</button>`).join('')}</div>`;
 const pilihBulan = list => `<select id="bln" aria-label="Bulan">${opsi(list.map(m => [m, namaBulan(m)]), bulan)}</select>`;
-const barisCapaian = (n, x) => [n, x.u, x.tu || '–', pc(x.u, x.tu), rp(x.v), x.tv ? rp(x.tv) : '–', pc(x.v, x.tv)];
-const KOLOM = ['User', 'Target user', 'Capaian', 'Revenue', 'Target revenue', 'Capaian'];
+const barisCapaian = (n, x) => [n, x.u27, x.u28, x.u, x.tu || '–', pc(x.u, x.tu), rp(x.v), x.tv ? rp(x.tv) : '–', pc(x.v, x.tv)];
+const KOLOM = ['User 2627', 'User 2728', 'Total user', 'Target user', 'Capaian', 'Revenue', 'Target revenue', 'Capaian'];
 
 function achievement() {
   const list = semuaBulan();
@@ -127,13 +128,13 @@ function achievement() {
   if (!pekan.some(p => p.w === minggu)) minggu = 0;
   const bertarget = uniq(targetDi(bulan).map(x => x.a));
   const semua = hitung(bulan, minggu);
-  const jumlah = bertarget.map(a => hitung(bulan, minggu, a)).reduce((s, x) => ({u: s.u + x.u, tu: s.tu + x.tu, v: s.v + x.v, tv: s.tv + x.tv}), {u: 0, tu: 0, v: 0, tv: 0});
+  const jumlah = bertarget.map(a => hitung(bulan, minggu, a)).reduce((s, x) => ({u27: s.u27 + x.u27, u28: s.u28 + x.u28, u: s.u + x.u, tu: s.tu + x.tu, v: s.v + x.v, tv: s.tv + x.tv}), {u27: 0, u28: 0, u: 0, tu: 0, v: 0, tv: 0});
   const baris = bertarget.map(a => barisCapaian(a, hitung(bulan, minggu, a)));
   if (baris.length) baris.push(barisCapaian('Total agent bertarget', jumlah));
   baris.push(barisCapaian('TOTAL CABANG', semua));
   const periode = namaBulan(bulan) + (minggu ? `, Week ${minggu}` : ', sebulan penuh');
   return `<p>${pilihBulan(list)}</p>` + pil('minggu', [[0, 'Sebulan penuh'], ...pekan.map(p => [p.w, `Week ${p.w}<br><small>${p.ket}</small>`])], minggu) +
-    `<div class="kartu">${kartu('User cabang', semua.u)}${kartu('Target user', semua.tu || '–')}${kartu('Capaian user', persen(semua.u, semua.tu), 'o')}` +
+    `<div class="kartu">${kartu('User cabang', semua.u, '', `2627: ${semua.u27} + 2728: ${semua.u28}`)}${kartu('Target user', semua.tu || '–')}${kartu('Capaian user', persen(semua.u, semua.tu), 'o')}` +
     `${kartu('Revenue cabang', rp(semua.v))}${kartu('Target revenue', semua.tv ? rp(semua.tv) : '–')}${kartu('Capaian revenue', persen(semua.v, semua.tv), 'o')}</div>` +
     tabel('Capaian agent, ' + periode, ['Agent', ...KOLOM], baris);
 }
@@ -157,7 +158,7 @@ function agent() {
     : pekanDi(bulan).map(p => ({label: `Week ${p.w}`, x: hitung(bulan, p.w, nama)}));
   return `<p><select id="agt" aria-label="Agent">${opsi(names.map(n => [n, n]), nama)}</select> ${mode === 'pekan' ? pilihBulan(list) : ''}</p>` +
     pil('mode', [['bulan', 'Per bulan'], ['pekan', 'Per week']], mode) +
-    grafik('User: ' + esc(nama), data, 'u', 'tu', num) + grafik('Revenue: ' + esc(nama), data, 'v', 'tv', rp) +
+    grafik('User (AY 2627 + 2728): ' + esc(nama), data, 'u', 'tu', num) + grafik('Revenue: ' + esc(nama), data, 'v', 'tv', rp) +
     tabel(mode === 'bulan' ? 'Rincian per bulan (sejak Juni 2026)' : 'Rincian per week, ' + namaBulan(bulan), ['Periode', ...KOLOM], data.map(d => barisCapaian(d.label, d.x)));
 }
 
